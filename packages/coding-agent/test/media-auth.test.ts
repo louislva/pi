@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ToolResultMessage } from "@earendil-works/pi-ai";
+import { normalizeContext, type ToolResultMessage } from "@earendil-works/pi-ai";
 import { expect, it } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
@@ -48,7 +48,7 @@ it("keeps native media billing on the active branch across compaction and reopen
 			const requests: string[] = [];
 			const stream = await session.agent.streamFunction(
 				model,
-				{ messages },
+				normalizeContext({ messages }),
 				{
 					maxRetries: 0,
 					fetch: async (url, init) => {
