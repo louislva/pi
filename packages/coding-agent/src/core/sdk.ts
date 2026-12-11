@@ -40,6 +40,15 @@ import {
 } from "./tools/index.ts";
 import { getBranchSelection } from "./virtual-models.ts";
 
+function isOpenAIMediaRead(message: AgentMessage): boolean {
+	return (
+		message.role === "toolResult" &&
+		message.toolName === "read" &&
+		!message.isError &&
+		message.media?.provider === "openai"
+	);
+}
+
 // Preserve the pre-0.81 fallback for extensions that construct Agent instances
 // or invoke low-level agent loops without supplying streamFn. Agent core remains
 // provider-agnostic and does not import pi-ai/compat itself.
@@ -411,6 +420,20 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		convertToLlm: convertToLlmWithBlockImages,
 		streamFn: async (model, context, options) => {
 			const requestOptions = buildRequestOptions(options);
+			// Keep API billing scoped to this conversation, never the shared provider.
+			// The active branch retains reads even after compaction or a process restart.
+			if (
+				model.provider === "openai" &&
+				model.api === "openai-responses" &&
+				model.baseUrl === "https://api.openai.com/v1" &&
+				!requestOptions.apiKey &&
+				modelRuntime.isUsingOAuth("openai") &&
+				modelRuntime.hasOpenAIMediaKey() &&
+				(context.messages.some(isOpenAIMediaRead) ||
+					sessionManager.getBranch().some((entry) => entry.type === "message" && isOpenAIMediaRead(entry.message)))
+			) {
+				requestOptions.apiKey = await modelRuntime.getOpenAIMediaKey(options?.signal);
+			}
 			// Compaction and summaries use their own routing ids; only session requests
 			// replace the cache entry, so warming restarts from them. Keep warming while
 			// the current transcript still extends the request's prefix. Agent state may

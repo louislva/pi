@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { ExtensionToolContext } from "../src/core/extensions/types.ts";
 import { createReadToolDefinition } from "../src/core/tools/read.ts";
 
-function context(provider: string, oauth = false) {
+function context(provider: string, oauth = false, mediaKey = false) {
 	return {
 		model:
 			provider === "google"
 				? { provider, id: "gemini-4-neon", api: "google-generative-ai" }
 				: { provider, id: "gpt-6.3-astra", api: "openai-responses", baseUrl: "https://api.openai.com/v1" },
-		modelRegistry: { isUsingOAuth: () => oauth },
+		modelRegistry: { isUsingOAuth: () => oauth, hasOpenAIMediaKey: () => mediaKey },
 	} as unknown as ExtensionToolContext;
 }
 
@@ -42,6 +42,7 @@ describe("read native media", () => {
 	it("refuses unsupported credentials and models before reading", async () => {
 		await expect(read("clip.mp4", context("openai", true), [])).rejects.toThrow(/ChatGPT sign-in/);
 		await expect(read("clip.mp4", context("other"), [])).rejects.toThrow(/unavailable/);
+		expect((await read("clip.mp4", context("openai", true, true))).media?.provider).toBe("openai");
 		expect((await read("clip.mp4", context("openai"))).media?.provider).toBe("openai");
 	});
 	it("rejects oversized and empty media", async () => {

@@ -203,6 +203,10 @@ export class ModelRegistry {
 		}
 	}
 
+	hasOpenAIMediaKey(): boolean {
+		return this.runtime.hasOpenAIMediaKey();
+	}
+
 	isUsingOAuth(model: Model<Api>): boolean {
 		return this.runtime.isUsingOAuth(model.provider);
 	}

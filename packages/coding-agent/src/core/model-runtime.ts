@@ -673,6 +673,19 @@ export class ModelRuntime implements Models {
 		return check ? { configured: true, source: "environment", label: check.source } : { configured: false };
 	}
 
+	/** Opt-in credential, never a provider-wide override. */
+	hasOpenAIMediaKey(): boolean {
+		return this.snapshot.storedProviders.has("openai-media");
+	}
+
+	async getOpenAIMediaKey(signal?: AbortSignal): Promise<string> {
+		const credential = await this.credentials.read("openai-media", { signal });
+		if (credential?.type !== "api_key" || !credential.key?.startsWith("sk-")) {
+			throw new ModelsError("auth", "Native Astra read requires an openai-media API key.");
+		}
+		return credential.key;
+	}
+
 	private async prepareRequest<
 		TModel extends AnyModel,
 		TOptions extends ProviderRequestOptions<TModel> & ModelsRequestTransforms,

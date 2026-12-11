@@ -38,9 +38,9 @@ export async function readMedia(
 	if (!transport)
 		throw new Error(`Native audio/video read is unavailable for ${model.provider}/${model.id}. No media sent.`);
 	if (transport === "astra") {
-		if (ctx.modelRegistry.isUsingOAuth(model)) {
+		if (ctx.modelRegistry.isUsingOAuth(model) && !ctx.modelRegistry.hasOpenAIMediaKey()) {
 			throw new Error(
-				"Native audio/video requires an OpenAI API key. ChatGPT sign-in does not support it. No media sent.",
+				"ChatGPT sign-in alone cannot read recordings. Configure an openai-media API key. No media sent.",
 			);
 		}
 		if (
