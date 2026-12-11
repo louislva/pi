@@ -46,19 +46,15 @@ it("keeps native media billing on the active branch across compaction and reopen
 		onTestFinished(() => session.dispose());
 		return async (messages: (ToolResultMessage | typeof text)[]) => {
 			const requests: string[] = [];
-			const stream = await session.agent.streamFunction(
-				model,
-				normalizeContext({ messages }),
-				{
-					maxRetries: 0,
-					fetch: async (url, init) => {
-						if (url === "data:,") return new Response();
-						const request = new Request(url, init);
-						requests.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`);
-						return Response.json({ error: { message: "test" } }, { status: 400 });
-					},
+			const stream = await session.agent.streamFunction(model, normalizeContext({ messages }), {
+				maxRetries: 0,
+				fetch: async (url, init) => {
+					if (url === "data:,") return new Response();
+					const request = new Request(url, init);
+					requests.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`);
+					return Response.json({ error: { message: "test" } }, { status: 400 });
 				},
-			);
+			});
 			await stream.result();
 			return requests;
 		};
