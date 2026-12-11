@@ -238,7 +238,7 @@ export function createReadToolDefinition(
 	return {
 		name: "read",
 		label: "read",
-		description: `Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For native audio/video (WAV, MP3, M4A, MP4, MOV, WebM; up to 32 MiB), call read directly, not through codemode. Supported on Gemini 3/4 and GPT-6.3 Astra with an OpenAI API key. No transcription or frame extraction is needed. For text files, output is truncated to ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.`,
+		description: `Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For native audio/video (WAV, MP3, M4A, MP4, MOV, WebM; up to 32 MiB), call read directly, not through codemode. Supported on Gemini 3/4 and GPT-6.3 Astra with an OpenAI API key. No transcription or frame extraction is needed. On Astra, read video last: hosted video suspends other tools for that response. Read again to inspect video on follow-up. For text files, output is truncated to ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.`,
 		promptSnippet: readToolSystemPromptContribution.snippet,
 		promptGuidelines: [...readToolSystemPromptContribution.guidelines],
 		parameters: readSchema,

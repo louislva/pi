@@ -26,8 +26,17 @@ export async function attachRecordings(
 	if (!recordings.length) return;
 	const input = params.input;
 	if (!Array.isArray(input)) throw new Error("Expected a Responses item list");
+	// The hosted preview cannot coexist with client tools. Only attach video
+	// on the turn that read it, so subsequent turns regain the normal tools.
+	const lastTurn = input.findLastIndex(
+		(item) =>
+			item.type !== "function_call_output" &&
+			item.type !== "custom_tool_call_output" &&
+			item.type !== "configuration_update",
+	);
 	let inserted = 0;
 	for (const { media, index } of recordings) {
+		if (media.type === "video" && index <= lastTurn) continue;
 		signal?.throwIfAborted();
 		let part: RecordingPart;
 		if (media.type === "audio") {
@@ -54,6 +63,14 @@ export async function attachRecordings(
 	}
 	if (uploads.length) {
 		const videoTool = { type: "video_read", execution: "server" } as const;
-		params.tools = [...(params.tools ?? []), videoTool as unknown as Tool];
+		params.input = input.filter(
+			(item) =>
+				item.type !== "additional_tools" && item.type !== "tool_search_call" && item.type !== "tool_search_output",
+		);
+		params.tools = [
+			...(params.tools ?? []).filter((tool) => String(tool.type) === "clock"),
+			videoTool as unknown as Tool,
+		];
+		delete params.tool_choice;
 	}
 }

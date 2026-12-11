@@ -55,13 +55,32 @@ describe("native recording transport", () => {
 		});
 		expect(convertMessages(neon, context)[0].parts?.[1].functionResponse?.parts).toHaveLength(1);
 	});
+	it("restores client tools and avoids reuploading a prior video on follow-up", async () => {
+		const context = normalizeContext({
+			messages: [result("openai", "video"), { role: "user", content: "Read another file", timestamp: 2 }],
+			tools: [{ name: "read", description: "read", parameters: { type: "object", properties: {} } }],
+		});
+		let payload: unknown;
+		await stream(astra, context, {
+			apiKey: "sk-test",
+			maxRetries: 0,
+			onPayload: (params) => {
+				payload = params;
+			},
+			fetch: async () => Response.json({ error: { message: "planned failure" } }, { status: 400 }),
+		}).result();
+		expect(payload).toMatchObject({ tools: [{ type: "function", name: "read" }] });
+	});
 	it.each(["sk-test", "subscription"])(
 		"sends media only with API key auth (%s) and cleans uploads on failure",
 		async (apiKey) => {
 			const requests: string[] = [];
 			let payload: unknown;
 			let form: FormData | undefined;
-			const context = normalizeContext({ messages: [result("openai", "audio"), result("openai", "video")] });
+			const context = normalizeContext({
+				messages: [result("openai", "audio"), result("openai", "video")],
+				tools: [{ name: "read", description: "read", parameters: { type: "object", properties: {} } }],
+			});
 			await stream(astra, context, {
 				apiKey,
 				maxRetries: 0,
