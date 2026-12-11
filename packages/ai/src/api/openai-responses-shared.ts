@@ -29,6 +29,7 @@ import type {
 	ThinkingContent,
 	Tool,
 	ToolCall,
+	ToolMedia,
 	TranscriptContext,
 	Usage,
 } from "../types.ts";
@@ -126,6 +127,8 @@ export interface OpenAIResponsesStreamOptions {
 }
 
 export interface ConvertResponsesMessagesOptions {
+	/** Index immediately after the rendered tool output, including any synthetic transcript items. */
+	onMedia?: (media: ToolMedia, index: number) => void;
 	grammarToolInputProperties?: ReadonlyMap<string, string>;
 	/** Whether later system messages are sent in place; otherwise they are folded into the leading prompt. */
 	supportsMidConvoSystemMessages?: boolean;
@@ -466,6 +469,7 @@ function renderResponsesTranscript<TApi extends Api>(
 					output,
 				});
 			}
+			if (msg.media) options?.onMedia?.(msg.media, messages.length);
 		}
 		if (!isLeadingSystemMessage) msgIndex++;
 	}

@@ -355,19 +355,23 @@ export function convertMessages<T extends GoogleApiType>(model: Model<T>, contex
 			// Use "output" key for success, "error" key for errors as per SDK documentation
 			const responseValue = hasText ? sanitizeSurrogates(textResult) : hasImages ? "(see attached image)" : "";
 
-			const imageParts: Part[] = imageContent.map((imageBlock) => ({
+			const attachmentParts: Part[] = imageContent.map((imageBlock) => ({
 				inlineData: {
 					mimeType: imageBlock.mimeType,
 					data: imageBlock.data,
 				},
 			}));
 
+			// Gemini accepts audio and video directly in functionResponse.parts.
+			if (msg.media) {
+				attachmentParts.push({ inlineData: { mimeType: msg.media.mimeType, data: msg.media.data } });
+			}
 			const includeId = requiresToolCallId(model.id);
 			const functionResponsePart: Part = {
 				functionResponse: {
 					name: msg.toolName,
 					response: msg.isError ? { error: responseValue } : { output: responseValue },
-					...(hasImages && modelSupportsMultimodalFunctionResponse && { parts: imageParts }),
+					...(attachmentParts.length > 0 && modelSupportsMultimodalFunctionResponse && { parts: attachmentParts }),
 					...(includeId ? { id: msg.toolCallId } : {}),
 				},
 			};
@@ -388,7 +392,7 @@ export function convertMessages<T extends GoogleApiType>(model: Model<T>, contex
 			if (hasImages && !modelSupportsMultimodalFunctionResponse) {
 				contents.push({
 					role: "user",
-					parts: [{ text: "Tool result image:" }, ...imageParts],
+					parts: [{ text: "Tool result image:" }, ...attachmentParts],
 				});
 			}
 		}

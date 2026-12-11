@@ -24,6 +24,7 @@ import { retryProviderRequest } from "../utils/provider-retry.ts";
 import { getDeclaredTools, resolveTranscript } from "../utils/transcript.ts";
 import { createGrammarToolInputProperties } from "./constrained-sampling.ts";
 import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "./github-copilot-headers.ts";
+import { attachRecordings, type MediaPosition } from "./openai-media.ts";
 import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.ts";
 import { prepareResponsesPrompt, processResponsesStream } from "./openai-responses-shared.ts";
 import { buildBaseOptions, resolveSamplingParams } from "./simple-options.ts";
@@ -178,6 +179,8 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 			timestamp: Date.now(),
 		};
 
+		const uploads: string[] = [];
+		let deleteUpload: ((id: string) => void) | undefined;
 		try {
 			// Create OpenAI client
 			const apiKey = getClientApiKey(model.provider, options?.apiKey, options?.headers);
@@ -196,6 +199,10 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 				options?.fetch,
 				cacheSessionId,
 			);
+			deleteUpload = (id) => {
+				void client.files.delete(id, { maxRetries: 0, timeout: 10000 }).catch(() => {});
+			};
+			const recordings: MediaPosition[] = [];
 			let params = buildParams(
 				model,
 				normalizedContext,
@@ -203,7 +210,9 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 				compat,
 				grammarToolInputProperties,
 				configurationUpdateEffort,
+				recordings,
 			);
+			await attachRecordings(client, params, recordings, uploads, options?.signal);
 			const nextParams = await options?.onPayload?.(params, model);
 			if (nextParams !== undefined) {
 				params = nextParams as ResponseCreateParamsStreaming;
@@ -262,6 +271,9 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 			}
 			stream.push({ type: "error", reason: output.stopReason, error: output });
 			stream.end();
+		} finally {
+			// Never reuse an aborted request signal for cleanup. Files also have a server-side TTL.
+			for (const id of uploads) deleteUpload?.(id);
 		}
 	})();
 
@@ -340,12 +352,16 @@ function buildParams(
 	compat: Required<OpenAIResponsesCompat>,
 	grammarToolInputProperties: ReadonlyMap<string, string>,
 	configurationUpdateEffort: string | undefined,
+	recordings: MediaPosition[],
 ) {
 	const { input, requestTools } = prepareResponsesPrompt(model, context, OPENAI_TOOL_CALL_PROVIDERS, {
 		grammarToolInputProperties,
 		supportsMidConvoSystemMessages: compat.supportsMidConvoSystemMessages,
 		supportsAdditionalTools: compat.supportsAdditionalTools,
 		supportsToolSearch: compat.supportsToolSearch,
+		onMedia: (media, index) => {
+			if (options?.apiKey?.startsWith("sk-")) recordings.push({ media, index });
+		},
 		toolOptions: {
 			supportsStrictMode: compat.supportsStrictMode,
 			supportsOpenAIGrammarTools: compat.supportsOpenAIGrammarTools,

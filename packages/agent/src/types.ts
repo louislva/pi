@@ -10,6 +10,7 @@ import type {
 	SimpleStreamOptions,
 	TextContent,
 	Tool,
+	ToolMedia,
 	ToolResultMessage,
 	TranscriptContext,
 	Usage,
@@ -424,6 +425,8 @@ export interface AgentState {
 export interface AgentToolResult<T = JsonValue | undefined> {
 	/** Text or image content returned to the model. */
 	content: (TextContent | ImageContent)[];
+	/** Native recording attached to this result, separate from display content. */
+	media?: ToolMedia;
 	/** Arbitrary structured details for logs or UI rendering. */
 	details: T;
 	/**

@@ -461,6 +461,15 @@ export interface ThinkingContent {
 	redacted?: boolean;
 }
 
+/** Immutable snapshot from read. Keep binary media out of text, image renderers and tool details. */
+export interface ToolMedia {
+	type: "audio" | "video";
+	mimeType: string;
+	data: string;
+	/** Do not forward a recording to another provider on a model switch. */
+	provider: ProviderId;
+}
+
 export interface ImageContent {
 	type: "image";
 	data: string; // base64 encoded image data
@@ -674,7 +683,8 @@ export type ToolResultMessage<TDetails = JsonValue> = IsJsonCompatible<TDetails>
 			role: "toolResult";
 			toolCallId: string;
 			toolName: string;
-			content: (TextContent | ImageContent)[]; // Supports text and images
+			content: (TextContent | ImageContent)[];
+			media?: ToolMedia;
 			details?: JsonRepresentation<TDetails>;
 			/** Usage from the tool execution itself, if available. Not part of main LLM context accounting. */
 			usage?: Usage;

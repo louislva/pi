@@ -887,6 +887,7 @@ async function finalizeExecutedToolCall(
 				// Structured content not replaced along with the content may no longer match it.
 				const structuredContent =
 					afterResult.structuredContent ?? (afterResult.content ? undefined : result.structuredContent);
+				const replaced = afterResult.content && afterResult.content !== result.content;
 				result = {
 					...result,
 					content: afterResult.content ?? result.content,
@@ -894,6 +895,8 @@ async function finalizeExecutedToolCall(
 					usage: afterResult.usage ?? result.usage,
 					terminate: afterResult.terminate ?? result.terminate,
 				};
+				// A hook replacing the visible result must not leave the original recording attached.
+				if (replaced) delete result.media;
 				if (structuredContent === undefined) delete result.structuredContent;
 				else result.structuredContent = structuredContent;
 				isError = afterResult.isError ?? isError;
@@ -938,6 +941,7 @@ function createToolResultMessage(finalized: FinalizedToolCallOutcome): ToolResul
 		// Untyped tools (JS extensions) can return results without content; normalize
 		// so the null never enters session history or provider payloads.
 		content: finalized.result.content ?? [],
+		...(finalized.result.media && !finalized.isError ? { media: finalized.result.media } : {}),
 		details: finalized.result.details,
 		usage: finalized.result.usage,
 		isError: finalized.isError,
